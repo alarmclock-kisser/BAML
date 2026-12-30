@@ -139,7 +139,7 @@ namespace BAML.Runtime
             var features = await ExtractFeaturesAsync(audioObj, options, cancellationToken);
 
             var tensorData = ReshapeToLayout(features, options.Layout);
-            var shape = ComputeShape(tensorData, features, options.Layout);
+            var shape = ComputeShape(features, options.Layout);
 
             _logger?.LogInfo($"AudioObj '{audioObj.Name}' -> tensor [{string.Join(", ", shape)}] ({options.Feature}, {features.GetLength(0)} frames)");
 
@@ -293,7 +293,7 @@ namespace BAML.Runtime
         /// Computes the tensor shape [batch, channels, ...] from the layout and the
         /// original feature matrix dimensions (after slicing/truncation).
         /// </summary>
-        private static long[] ComputeShape(float[] data, float[,] features, OnnxTensorLayout layout)
+        private static long[] ComputeShape(float[,] features, OnnxTensorLayout layout)
         {
             var batch = Math.Max(1, layout.BatchSize);
             var channels = Math.Max(1, layout.Channels);
