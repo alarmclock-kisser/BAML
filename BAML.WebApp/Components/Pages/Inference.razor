@@ -1,0 +1,108 @@
+@page "/inference"
+@using MudBlazor
+@using BAML.Runtime
+@using BAML.WebApp.ViewModels
+@inject InferenceViewModel ViewModel
+
+<PageTitle>Inference - BAML</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Audio Inference</MudText>
+
+@if (ViewModel.IsLoading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+
+@if (ViewModel.HasError)
+{
+    <MudAlert Severity="Severity.Error" Class="my-2">@ViewModel.Error</MudAlert>
+}
+
+<MudGrid>
+    <MudItem xs="12" md="6">
+        <MudCard>
+            <MudCardHeader>
+                <CardHeaderContent>
+                    <MudText Typo="Typo.h6">Input</MudText>
+                </CardHeaderContent>
+            </MudCardHeader>
+            <MudCardContent>
+                <MudSelect T="Guid?" Label="Audio" @bind-Value="ViewModel.SelectedAudioId" Class="mb-3">
+                    @foreach (var audio in ViewModel.AvailableAudios)
+                    {
+                        <MudSelectItem Value="audio.Id">@audio.Name</MudSelectItem>
+                    }
+                </MudSelect>
+
+                <MudSelect T="Guid?" Label="Session (optional)" @bind-Value="ViewModel.SelectedSessionId" Class="mb-3">
+                    <MudSelectItem Value="@((Guid?)null)">Automatisch</MudSelectItem>
+                    @foreach (var session in ViewModel.AvailableSessions)
+                    {
+                        <MudSelectItem Value="session.SessionId">@session.ModelFile</MudSelectItem>
+                    }
+                </MudSelect>
+
+                <MudSelect T="AudioFeatureKind" Label="Feature" @bind-Value="ViewModel.SelectedFeature" Class="mb-3">
+                    <MudSelectItem Value="AudioFeatureKind.LogMel">Log-Mel</MudSelectItem>
+                    <MudSelectItem Value="AudioFeatureKind.Mel">Mel</MudSelectItem>
+                    <MudSelectItem Value="AudioFeatureKind.Mfcc">MFCC</MudSelectItem>
+                </MudSelect>
+
+                <MudTextField T="int" Label="Sample Rate" @bind-Value="ViewModel.TargetSampleRate" Class="mb-3" />
+                <MudTextField T="int" Label="Mel Bands" @bind-Value="ViewModel.NumMelBands" Class="mb-3" />
+                <MudTextField T="int" Label="FFT Size" @bind-Value="ViewModel.FftSize" Class="mb-3" />
+                <MudTextField T="int" Label="Hop Length" @bind-Value="ViewModel.HopLength" Class="mb-3" />
+
+                <MudSwitch @bind-Value="ViewModel.Mono" Color="Color.Primary" Class="mb-2">Mono</MudSwitch>
+                <MudSwitch @bind-Value="ViewModel.Normalize" Color="Color.Primary" Class="mb-3">Normalize</MudSwitch>
+
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
+                          OnClick="RunInference" Disabled="@(!ViewModel.CanRunInference)">
+                    Run Inference
+                </MudButton>
+            </MudCardContent>
+        </MudCard>
+    </MudItem>
+
+    <MudItem xs="12" md="6">
+        @if (ViewModel.LastResult != null)
+        {
+            <MudCard>
+                <MudCardHeader>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.h6">Result</MudText>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent>
+                    <MudText><strong>Session:</strong> @ViewModel.LastResult.SessionId</MudText>
+                    <MudText><strong>Duration:</strong> @ViewModel.LastResult.DurationMs ms</MudText>
+                    <MudText><strong>Outputs:</strong> @ViewModel.LastResult.OutputNames.Count</MudText>
+
+                    <MudDivider Class="my-2" />
+
+                    @foreach (var (name, tensor) in ViewModel.LastResult.Outputs)
+                    {
+                        <MudText Typo="Typo.body2">
+                            <strong>@name:</strong> Shape=[@string.Join(",", tensor.Shape)], Typ=@tensor.ElementType
+                        </MudText>
+                    }
+                </MudCardContent>
+            </MudCard>
+        }
+    </MudItem>
+</MudGrid>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        await ViewModel.LoadDataAsync();
+    }
+
+    private async Task RunInference()
+    {
+        await ViewModel.RunInferenceAsync();
+    }
+}
+
+
+

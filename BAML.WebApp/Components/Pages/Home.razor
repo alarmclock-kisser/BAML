@@ -1,0 +1,93 @@
+@page "/"
+@using MudBlazor
+@using BAML.WebApp.ViewModels
+@inject DevicesViewModel ViewModel
+
+<PageTitle>Home - BAML</PageTitle>
+
+<MudText Typo="Typo.h3" GutterBottom="true">Welcome to BAML</MudText>
+<MudText Typo="Typo.body1" Class="mb-6">
+    Bio-Acoustics Machine Learning - Audio Processing & ONNX Inference Platform
+</MudText>
+
+@if (ViewModel.IsLoading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
+}
+
+@if (ViewModel.HasError)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@ViewModel.Error</MudAlert>
+}
+
+<MudText Typo="Typo.h5" GutterBottom="true">Execution Devices</MudText>
+
+@if (ViewModel.HasDevices)
+{
+    <MudGrid>
+        @foreach (var device in ViewModel.Devices)
+        {
+            <MudItem xs="12" sm="6" md="6" xl="4">
+                <MudCard>
+                    <MudCardHeader>
+                        <CardHeaderContent>
+                            <MudText Typo="Typo.h6" Style="word-break: break-word; overflow-wrap: anywhere; line-height: 1.3;">@device.Name</MudText>
+                        </CardHeaderContent>
+                        <CardHeaderActions>
+                            @if (device.IsInitialized)
+                            {
+                                <MudChip T="string" Color="Color.Success" Size="Size.Small">Ready</MudChip>
+                            }
+                            else
+                            {
+                                <MudChip T="string" Color="Color.Default" Size="Size.Small">Inactive</MudChip>
+                            }
+                        </CardHeaderActions>
+                    </MudCardHeader>
+                    <MudCardContent>
+                        <MudStack Spacing="2">
+                            <MudText Typo="Typo.body2">
+                                <strong>Vendor:</strong> @device.Vendor
+                            </MudText>
+                            <MudText Typo="Typo.body2">
+                                <strong>Provider:</strong> @device.ProviderType
+                            </MudText>
+                            <MudText Typo="Typo.body2">
+                                <strong>Memory:</strong> @(device.MemoryMB.HasValue ? $"{device.MemoryMB} MB" : "N/A")
+                            </MudText>
+                            <MudText Typo="Typo.body2">
+                                <strong>Type:</strong> @device.DeviceType
+                            </MudText>
+                            <MudText Typo="Typo.caption" Class="text-muted">
+                                Index: @device.Index | ID: @device.Id.ToString()[..8]
+                            </MudText>
+                        </MudStack>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+        }
+    </MudGrid>
+}
+else if (!ViewModel.IsLoading)
+{
+    <MudAlert Severity="Severity.Info">
+        No devices detected. Initialize DirectML to see available execution devices.
+    </MudAlert>
+}
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Refresh" 
+           Class="mt-4" OnClick="LoadDevices">
+    Refresh Devices
+</MudButton>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        await ViewModel.LoadDevicesAsync();
+    }
+
+    private async Task LoadDevices()
+    {
+        await ViewModel.LoadDevicesAsync();
+    }
+}

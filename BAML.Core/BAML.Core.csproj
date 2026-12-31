@@ -9,7 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="alarmclock-kisser.MediaHandling" Version="1.4.0" />
+    <PackageReference Include="alarmclock-kisser.MediaHandling" Version="1.4.1" />
   </ItemGroup>
 
 </Project>

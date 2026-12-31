@@ -85,9 +85,11 @@ namespace BAML.Runtime
             {
                 return false;
             }
+            // Repo is valid if it has at least one .onnx weights file.
+            // Config files (.json) are optional - many models (e.g. BirdNET) ship as
+            // a single .onnx file without accompanying metadata.
             var weightsFiles = Directory.GetFiles(modelDirectory, "*.onnx", System.IO.SearchOption.TopDirectoryOnly);
-            var configFiles = Directory.GetFiles(modelDirectory, "*.json", System.IO.SearchOption.TopDirectoryOnly);
-            return weightsFiles.Length > 0 && configFiles.Length > 0;
+            return weightsFiles.Length > 0;
         }
     }
 }

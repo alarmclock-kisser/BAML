@@ -1,0 +1,87 @@
+@page "/models"
+@using MudBlazor
+@using BAML.WebApp.ViewModels
+@inject ModelRepositoriesViewModel ViewModel
+
+<PageTitle>ONNX Models - BAML</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">ONNX Model Repositories</MudText>
+
+@if (ViewModel.IsLoading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+
+@if (ViewModel.HasError)
+{
+    <MudAlert Severity="Severity.Error" Class="my-2">@ViewModel.Error</MudAlert>
+}
+
+@if (ViewModel.HasRepositories)
+{
+    <MudTable Items="@ViewModel.Repositories" Hover="true" Striped="true">
+        <HeaderContent>
+            <MudTh>Repo ID</MudTh>
+            <MudTh>Pfad</MudTh>
+            <MudTh>Weights</MudTh>
+            <MudTh>Configs</MudTh>
+            <MudTh>Status</MudTh>
+            <MudTh>Aktionen</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.ModelId</MudTd>
+            <MudTd><MudText Typo="Typo.caption">@context.ModelRepoPath</MudText></MudTd>
+            <MudTd>@context.WeightsFilesCount</MudTd>
+            <MudTd>@context.ConfigFilesCount</MudTd>
+            <MudTd>
+                @if (context.IsLoaded)
+                {
+                    <MudChip T="string" Color="Color.Success">GeLoad (@context.LoadedSessionCount)</MudChip>
+                }
+                else
+                {
+                    <MudChip T="string" Color="Color.Default">Nicht geLoad</MudChip>
+                }
+            </MudTd>
+            <MudTd>
+                <MudStack Row="true" Spacing="1">
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary"
+                              OnClick="@(() => ViewModel.LoadRepositoryAsync(context.ModelId))">
+                        Load
+                    </MudButton>
+                    @if (context.IsLoaded)
+                    {
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error"
+                                  OnClick="@(() => ViewModel.UnloadRepositoryAsync(context.ModelId))">
+                            EntLoad
+                        </MudButton>
+                    }
+                </MudStack>
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+else if (!ViewModel.IsLoading)
+{
+    <MudAlert Severity="Severity.Info">No model repositories found. Place .onnx files in the ONNX models directory.</MudAlert>
+}
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Refresh" 
+           Class="mt-4" OnClick="LoadRepositories">
+    Refresh
+</MudButton>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        await ViewModel.LoadRepositoriesAsync();
+    }
+
+    private async Task LoadRepositories()
+    {
+        await ViewModel.LoadRepositoriesAsync();
+    }
+}
+
+
+

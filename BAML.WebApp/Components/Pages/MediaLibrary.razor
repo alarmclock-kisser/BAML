@@ -1,0 +1,357 @@
+@page "/media"
+@using MudBlazor
+@using BAML.WebApp.ViewModels
+@inject MediaLibraryViewModel ViewModel
+@inject IJSRuntime JS
+
+<PageTitle>Media Library - BAML</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Media Library</MudText>
+
+@if (ViewModel.IsLoading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+
+@if (ViewModel.HasError)
+{
+    <MudAlert Severity="Severity.Error" Class="my-2">@ViewModel.Error</MudAlert>
+}
+
+@if (ViewModel.HasMedia)
+{
+    <MudStack Row="true" Spacing="2" Class="mb-4">
+        <MudChip T="string" Color="Color.Primary" OnClick="@(() => ViewModel.SetFilter(null))">
+            All (@ViewModel.MediaItems.Count)
+        </MudChip>
+        <MudChip T="string" Color="Color.Primary" OnClick="@(() => ViewModel.SetFilter("audio"))">
+            Audio (@ViewModel.AudioCount)
+        </MudChip>
+        <MudChip T="string" Color="Color.Primary" OnClick="@(() => ViewModel.SetFilter("image"))">
+            Images (@ViewModel.ImageCount)
+        </MudChip>
+    </MudStack>
+
+    <MudTable Items="@ViewModel.FilteredMedia" Hover="true" Striped="true" FixedHeader="true">
+        <HeaderContent>
+            <MudTh>Name</MudTh>
+            <MudTh>Type</MudTh>
+            <MudTh>ID</MudTh>
+            <MudTh>Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.Name</MudTd>
+            <MudTd>@context.MediaType</MudTd>
+            <MudTd><MudText Typo="Typo.caption">@context.Id</MudText></MudTd>
+            <MudTd>
+                @if (context.MediaType.Equals("audio", StringComparison.OrdinalIgnoreCase))
+                {
+                    <MudIconButton Icon="@Icons.Material.Filled.Visibility" Color="Color.Primary" Size="Size.Small"
+                                   Title="View waveform"
+                                   OnClick="@(() => OpenWaveformAsync(context))" />
+                }
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
+                               Title="Delete media"
+                               OnClick="@(() => ViewModel.DeleteMediaAsync(context.Id))" />
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+else if (!ViewModel.IsLoading)
+{
+    <MudAlert Severity="Severity.Info">No media found. Upload a file.</MudAlert>
+}
+
+<MudFileUpload T="IBrowserFile" FilesChanged="HandleFileUpload" Class="mt-4">
+    <ActivatorContent>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Upload">
+            Upload File
+        </MudButton>
+    </ActivatorContent>
+</MudFileUpload>
+
+@if (ShowWaveformPopup)
+{
+    <div class="waveform-overlay" @onclick="CloseWaveformPopup">
+        <div class="waveform-popup waveform-popup-wide" @onclick:stopPropagation="true">
+            <div class="waveform-popup-header">
+                <span>@WaveformTitle</span>
+                <button class="waveform-popup-close" @onclick="CloseWaveformPopup" title="Close (Esc)">✕</button>
+            </div>
+
+            <div class="wf-info-bar">
+                <span><strong>@CurrentSpp.ToString("N0")</strong> samples/px</span>
+                <span>@ViewStartSec.ToString("F2") s – @ViewEndSec.ToString("F2") s of @DurationSec.ToString("F2") s</span>
+                <span class="wf-hint">Mouse wheel: zoom · Slider: pan · Esc: close</span>
+            </div>
+
+            <div class="wf-body">
+                @if (WaveformError != null)
+                {
+                    <MudAlert Severity="Severity.Error">@WaveformError</MudAlert>
+                }
+                else
+                {
+                    <div class="wf-viewer">
+                        @if (WaveformDataURL != null)
+                        {
+                            <img src="@WaveformDataURL" alt="Waveform" class="wf-image" draggable="false" />
+                        }
+                        @if (WaveformRefreshing)
+                        {
+                            <div class="wf-refresh-overlay">
+                                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+                            </div>
+                        }
+                    </div>
+                    @if (WaveformLoading)
+                    {
+                        <div class="waveform-popup-loading">
+                            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+                            <MudText Typo="Typo.body2" Class="mt-2">Generating waveform...</MudText>
+                        </div>
+                    }
+                    else
+                    {
+                        <input type="range" class="wf-slider" min="0" max="1000" value="0" step="1"
+                               disabled="@(TotalFrames <= ViewFrames)" />
+                    }
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private const long MaxFileSize = 256 * 1024 * 1024; // 256 MB
+    private const int ViewerWidth = 1600;
+    private const int ViewerHeight = 500;
+
+    private bool ShowWaveformPopup;
+    private bool WaveformLoading;
+    private bool WaveformRefreshing;
+    private string? WaveformTitle;
+    private string? WaveformDataURL;
+    private string? WaveformError;
+
+    private AudioInfo? WaveAudio;
+    private int CurrentSpp = 1;
+    private double CurrentOffsetSec;
+
+    private DotNetObjectReference<MediaLibrary>? WaveformDotNetRef;
+
+    private int SampleRate => Math.Max(1, WaveAudio?.SampleRate ?? 1);
+    private double DurationSec => WaveAudio?.DurationSeconds ?? 0;
+    private long TotalFrames => WaveAudio == null ? 0 : EstimateTotalFrames(WaveAudio);
+    
+    // Max samples per pixel: if duration is unknown, allow zooming out to a reasonable max.
+    private int MaxSpp => TotalFrames <= 0 ? 100000 : Math.Max(1, (int)(TotalFrames / ViewerWidth));
+    
+    private long ViewFrames => (long)ViewerWidth * CurrentSpp;
+    private double ViewStartSec => CurrentOffsetSec;
+    private double ViewEndSec => TotalFrames > 0 
+        ? Math.Min(DurationSec, CurrentOffsetSec + ViewFrames / (double)SampleRate)
+        : CurrentOffsetSec + ViewFrames / (double)SampleRate;
+    
+    // Slider is always enabled; user can pan even if duration is unknown.
+    private bool CanScroll => true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ViewModel.LoadMediaAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Waveform viewer JS init is handled directly in OpenWaveformAsync after the
+        // image has loaded and the <div> elements are guaranteed to be in the DOM.
+    }
+
+    private async Task HandleFileUpload(IBrowserFile file)
+    {
+        if (file == null) return;
+        
+        try
+        {
+            using var stream = file.OpenReadStream(MaxFileSize);
+            await ViewModel.UploadFileAsync(stream, file.Name, file.ContentType);
+        }
+        catch (Exception ex)
+        {
+            // Log error but don't crash
+            Console.WriteLine($"Upload error: {ex.Message}");
+        }
+    }
+
+    private static long EstimateTotalFrames(AudioInfo audio)
+    {
+        // AudioInfo.Length is a human-readable string (e.g., "9072840"); parse it if possible.
+        if (!string.IsNullOrWhiteSpace(audio.Length) && long.TryParse(audio.Length, out long lengthBytes))
+        {
+            int channels = Math.Max(1, audio.Channels);
+            int bitDepth = Math.Max(1, audio.BitDepth);
+            long frames = lengthBytes / (channels * bitDepth / 8);
+            if (frames > 0) return frames;
+        }
+
+        // Fallback: DurationSeconds * SampleRate.
+        if (audio.DurationSeconds > 0 && audio.SampleRate > 0)
+        {
+            return (long)Math.Round(audio.SampleRate * audio.DurationSeconds);
+        }
+
+        return 0;
+    }
+
+    private double ComputeSliderFraction()
+    {
+        long maxFrames = TotalFrames - ViewFrames;
+        if (maxFrames <= 0)
+        {
+            // Duration unknown or view covers everything: center the slider.
+            return 0.5;
+        }
+
+        long startFrame = (long)(CurrentOffsetSec * SampleRate);
+        return Math.Clamp(startFrame / (double)maxFrames, 0, 1);
+    }
+
+    private async Task OpenWaveformAsync(IMediaInfo media)
+    {
+        if (media is not AudioInfo audio)
+        {
+            return;
+        }
+
+        WaveAudio = audio;
+        CurrentSpp = 1;
+        CurrentOffsetSec = 0;
+        ShowWaveformPopup = true;
+        WaveformLoading = true;
+        WaveformRefreshing = false;
+        WaveformDataURL = null;
+        WaveformError = null;
+        WaveformTitle = $"Waveform - {media.Name}";
+
+        WaveformDotNetRef?.Dispose();
+        WaveformDotNetRef = DotNetObjectReference.Create(this);
+
+        await JS.InvokeVoidAsync("registerEscClose", WaveformDotNetRef);
+
+        // Initial view: cover the whole file as an envelope when possible.
+        long total = TotalFrames;
+        CurrentSpp = total > ViewerWidth ? Math.Clamp((int)(total / ViewerWidth), 1, MaxSpp) : 1;
+
+        WaveformDataURL = await ViewModel.LoadWaveformAsync(audio.Id, CurrentSpp, CurrentOffsetSec, ViewerWidth, ViewerHeight);
+        WaveformError = WaveformDataURL == null ? ViewModel.Error : null;
+        WaveformLoading = false;
+
+        // The viewer DOM is now present. JS queries .wf-viewer / .wf-slider by selector.
+        if (WaveformDataURL != null && WaveformDotNetRef != null)
+        {
+            await JS.InvokeVoidAsync("initWaveformViewer", WaveformDotNetRef);
+        }
+    }
+
+    private async Task RefreshWaveformAsync()
+    {
+        if (WaveAudio == null)
+        {
+            return;
+        }
+
+        WaveformRefreshing = true;
+        StateHasChanged();
+
+        WaveformDataURL = await ViewModel.LoadWaveformAsync(WaveAudio.Id, CurrentSpp, CurrentOffsetSec, ViewerWidth, ViewerHeight);
+        WaveformError = WaveformDataURL == null ? ViewModel.Error : null;
+
+        await JS.InvokeVoidAsync("updateWaveformSlider", ComputeSliderFraction() * 1000, CanScroll);
+
+        WaveformRefreshing = false;
+        StateHasChanged();
+    }
+
+    private async Task CloseWaveformPopup()
+    {
+        ShowWaveformPopup = false;
+        WaveformLoading = false;
+        WaveformRefreshing = false;
+        WaveformDataURL = null;
+        WaveformError = null;
+        WaveAudio = null;
+
+        await JS.InvokeVoidAsync("disposeWaveformViewer");
+        await JS.InvokeVoidAsync("unregisterEscClose");
+        WaveformDotNetRef?.Dispose();
+        WaveformDotNetRef = null;
+    }
+
+    [JSInvokable]
+    public async Task OnEscPressed()
+    {
+        if (ShowWaveformPopup)
+        {
+            await CloseWaveformPopup();
+        }
+    }
+
+    /// <summary>Wheel zoom: direction -1 = zoom in (fewer samples/px), +1 = zoom out. Anchor keeps the frame under the cursor stationary.</summary>
+    [JSInvokable]
+    public async Task OnWaveformZoom(int direction, double anchor)
+    {
+        if (!ShowWaveformPopup || WaveAudio == null)
+        {
+            return;
+        }
+
+        int oldSpp = CurrentSpp;
+        int newSpp = direction < 0
+            ? Math.Max(1, (int)Math.Round(oldSpp / 1.5))
+            : Math.Min(Math.Max(1, MaxSpp), (int)Math.Round(oldSpp * 1.5));
+
+        if (newSpp == oldSpp)
+        {
+            return;
+        }
+
+        // Keep the frame under the cursor stationary while the zoom changes.
+        long total = TotalFrames;
+        long startFrame = (long)(CurrentOffsetSec * SampleRate);
+        long centerFrame = startFrame + (long)(anchor * ViewerWidth * oldSpp);
+        long newViewFrames = (long)ViewerWidth * newSpp;
+        long maxStart = Math.Max(0, total - newViewFrames);
+        long newStart = Math.Clamp(centerFrame - (long)(anchor * newViewFrames), 0, maxStart);
+
+        CurrentSpp = newSpp;
+        CurrentOffsetSec = (double)newStart / SampleRate;
+
+        await RefreshWaveformAsync();
+    }
+
+    /// <summary>Slider pan: fraction 0..1 across the whole audio length.</summary>
+    [JSInvokable]
+    public async Task OnWaveformScroll(double fraction)
+    {
+        if (!ShowWaveformPopup || WaveAudio == null)
+        {
+            return;
+        }
+
+        long maxFrames = TotalFrames - ViewFrames;
+        if (maxFrames <= 0)
+        {
+            return;
+        }
+
+        double maxOffsetSec = maxFrames / (double)SampleRate;
+        double newOffset = Math.Clamp(fraction, 0, 1) * maxOffsetSec;
+        if (Math.Abs(newOffset - CurrentOffsetSec) < 1.0 / SampleRate)
+        {
+            return;
+        }
+
+        CurrentOffsetSec = newOffset;
+        await RefreshWaveformAsync();
+    }
+}

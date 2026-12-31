@@ -151,6 +151,71 @@ namespace BAML.Api.Controllers
         }
 
         /// <summary>
+        /// Returns the waveform image of an audio object as PNG.
+        /// </summary>
+        /// <param name="id">The unique identifier of the audio object.</param>
+        /// <param name="width">Image width in pixels (default: 800).</param>
+        /// <param name="height">Image height in pixels (default: 300).</param>
+        /// <param name="samplesPerPixel">Number of samples to aggregate per pixel column (default: 1).</param>
+        /// <param name="offsetTime">Start time offset in seconds (default: 0.0).</param>
+        /// <param name="drawSeparateChannels">Draw each channel separately (default: false).</param>
+        /// <param name="graphColor">Graph color as hex string, e.g. "#FF5722" (default: null = auto).</param>
+        /// <param name="backColor">Background color as hex string, e.g. "#FFFFFF" (default: null = auto).</param>
+        /// <returns>PNG image of the waveform.</returns>
+        [HttpGet("{id:guid}/waveform")]
+        [ProducesResponseType(typeof(FileResult), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [Tags("Media")]
+        public async Task<ActionResult> GetWaveformAsync(
+            Guid id,
+            [FromQuery] int width = 800,
+            [FromQuery] int height = 300,
+            [FromQuery] int samplesPerPixel = 1,
+            [FromQuery] double offsetTime = 0.0,
+            [FromQuery] bool drawSeparateChannels = false,
+            [FromQuery] string? graphColor = null,
+            [FromQuery] string? backColor = null)
+        {
+            try
+            {
+                var audio = AudioC[id];
+                if (audio == null)
+                {
+                    _logger.LogWarning("Audio not found for waveform: {Id}", id);
+                    return NotFound();
+                }
+
+                _logger.LogInformation(
+                    "Generating waveform for {Id}: {Width}x{Height}, spp={SamplesPerPixel}, offset={OffsetTime}s, separate={DrawSeparateChannels}, graph={GraphColor}, back={BackColor}",
+                    id, width, height, samplesPerPixel, offsetTime, drawSeparateChannels, graphColor ?? "auto", backColor ?? "auto");
+
+                // Default maxWorkers: min(4, processorCount / 2), at least 1.
+                int maxWorkers = Math.Max(1, Math.Min(4, Environment.ProcessorCount / 2));
+
+                var imageObj = await audio.GenerateWaveformImageAsync(
+                    width, height, samplesPerPixel, offsetTime, drawSeparateChannels, graphColor, backColor, maxWorkers);
+
+                if (imageObj == null)
+                {
+                    _logger.LogError("Failed to generate waveform image: {Id}", id);
+                    return BadRequest("Failed to generate waveform image");
+                }
+
+                // MediaHandling 1.4.1 fixes the invalid GDI+ bitmap: encode directly as PNG.
+                byte[] byteArray = await imageObj.GetImageAsFileFormatAsync(System.Drawing.Imaging.ImageFormat.Png);
+
+                _logger.LogInformation("Waveform generated for {Id}: {Size} bytes", id, byteArray.Length);
+                return File(byteArray, "image/png", $"waveform_{id}.png");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error generating waveform for {Id}", id);
+                return BadRequest($"Error generating waveform: {ex.Message}");
+            }
+        }
+
+        /// <summary>
         /// Upload and import a media file (audio or image automatically detected).
         /// </summary>
         /// <param name="file">The media file to upload (WAV, MP3, FLAC, OGG, PNG, JPG, BMP, etc.).</param>
@@ -207,7 +272,7 @@ namespace BAML.Api.Controllers
                     audio.FilePath = string.Empty;
 
                     _logger.LogInformation("Successfully imported audio: {Id} as {Name}", audio.Id, audio.Name);
-                    return CreatedAtAction(nameof(GetMediaInfoAsync), new { id = audio.Id }, new AudioInfo(audio));
+                    return Created($"/Media/{audio.Id}", new AudioInfo(audio));
                 }
                 else // isImage
                 {
@@ -224,7 +289,7 @@ namespace BAML.Api.Controllers
                     image.FilePath = string.Empty;
 
                     _logger.LogInformation("Successfully imported image: {Id} as {Name}", image.Id, image.Name);
-                    return CreatedAtAction(nameof(GetMediaInfoAsync), new { id = image.Id }, new ImageInfo(image));
+                    return Created($"/Media/{image.Id}", new ImageInfo(image));
                 }
             }
             catch (Exception ex)

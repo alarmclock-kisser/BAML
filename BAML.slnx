@@ -1,6 +1,8 @@
 <Solution>
   <Project Path="BAML.Api/BAML.Api.csproj" />
+  <Project Path="BAML.Client/BAML.Client.csproj" />
   <Project Path="BAML.Core/BAML.Core.csproj" />
   <Project Path="BAML.Runtime/BAML.Runtime.csproj" />
   <Project Path="BAML.Shared/BAML.Shared.csproj" />
+  <Project Path="BAML.WebApp/BAML.WebApp.csproj" />
 </Solution>

@@ -1,0 +1,71 @@
+@page "/devices"
+@using MudBlazor
+@using BAML.WebApp.ViewModels
+@using BAML.Runtime
+@inject DevicesViewModel ViewModel
+
+<PageTitle>Devices - BAML</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">ONNX Execution Devices</MudText>
+
+@if (ViewModel.IsLoading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+
+@if (ViewModel.HasError)
+{
+    <MudAlert Severity="Severity.Error" Class="my-2">@ViewModel.Error</MudAlert>
+}
+
+@if (ViewModel.HasDevices)
+{
+    <MudTable Items="@ViewModel.Devices" Hover="true" Striped="true">
+        <HeaderContent>
+            <MudTh>Index</MudTh>
+            <MudTh>Name</MudTh>
+            <MudTh>Vendor</MudTh>
+            <MudTh>Provider</MudTh>
+            <MudTh>Memory</MudTh>
+            <MudTh>Status</MudTh>
+        </HeaderContent>
+        <RowTemplate Context="device">
+            <MudTd>@device.Index</MudTd>
+            <MudTd>@device.Name</MudTd>
+            <MudTd>@device.Vendor</MudTd>
+            <MudTd>@device.ProviderType</MudTd>
+            <MudTd>@(device.MemoryMB.HasValue ? $"{device.MemoryMB} MB" : "N/A")</MudTd>
+            <MudTd>
+                @if (device.IsInitialized)
+                {
+                    <MudChip T="string" Color="Color.Success">Initialized</MudChip>
+                }
+                else
+                {
+                    <MudChip T="string" Color="Color.Default">Not Initialized</MudChip>
+                }
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+else if (!ViewModel.IsLoading)
+{
+    <MudAlert Severity="Severity.Info">No devices found.</MudAlert>
+}
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Refresh" 
+           Class="mt-4" OnClick="LoadDevices">
+    Refresh
+</MudButton>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        await ViewModel.LoadDevicesAsync();
+    }
+
+    private async Task LoadDevices()
+    {
+        await ViewModel.LoadDevicesAsync();
+    }
+}

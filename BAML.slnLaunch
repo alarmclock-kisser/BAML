@@ -1,0 +1,17 @@
+[
+  {
+    "Name": "Both (Api + WebApp)",
+    "Projects": [
+      {
+        "Path": "BAML.Api\\BAML.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "https"
+      },
+      {
+        "Path": "BAML.WebApp\\BAML.WebApp.csproj",
+        "Action": "Start",
+        "DebugTarget": "https"
+      }
+    ]
+  }
+]

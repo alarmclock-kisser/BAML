@@ -1,0 +1,225 @@
+.app-sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    height: 100vh;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    color: #e8eef5;
+    background: linear-gradient(180deg, #172b4d 0%, #10213b 100%);
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sidebar-resize-handle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 6px;
+    height: 100%;
+    cursor: ew-resize;
+    z-index: 11;
+    background: transparent;
+    transition: background 0.15s ease;
+}
+
+.sidebar-resize-handle:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+.app-sidebar.is-collapsed .sidebar-resize-handle {
+    display: none;
+}
+
+.sidebar-brand {
+    min-height: 4.25rem;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: 1rem 1.1rem;
+    border-bottom: 1px solid rgba(255, 255, 255, .12);
+}
+
+.sidebar-toggle {
+    appearance: none;
+    cursor: pointer;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: .35rem;
+    color: #e8eef5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s ease;
+}
+
+.sidebar-toggle:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.sidebar-title {
+    color: #fff;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.sidebar-navigation {
+    flex: 0 0 auto;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: .75rem;
+}
+
+.sidebar-link {
+    width: 100%;
+    flex: 0 0 auto;
+    min-height: 2.75rem;
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    margin: .2rem 0;
+    padding: .65rem .8rem;
+    border-radius: .5rem;
+    color: #cbd5e1;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 0.9rem;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.app-sidebar.is-collapsed .sidebar-navigation,
+.app-sidebar.is-collapsed .sidebar-log,
+.app-sidebar.is-collapsed .sidebar-title {
+    display: none;
+}
+
+.sidebar-link:hover,
+.sidebar-link.active {
+    color: #fff;
+    background: rgba(255, 255, 255, .14);
+}
+
+.sidebar-link.active {
+    color: #fff;
+    font-weight: 600;
+    background: linear-gradient(90deg, rgba(59, 130, 246, 0.35) 0%, rgba(59, 130, 246, 0.15) 100%);
+    border-left: 3px solid var(--accent, #3b82f6);
+    padding-left: calc(.8rem - 3px);
+}
+
+.sidebar-link svg {
+    flex-shrink: 0;
+}
+
+.sidebar-log {
+    min-height: 0;
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    margin: .75rem;
+    padding: .75rem;
+    border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: .5rem;
+    background: rgba(0, 0, 0, .18);
+}
+
+.sidebar-log-header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: .5rem;
+    color: #e2e8f0;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: .8rem;
+    font-weight: 500;
+}
+
+.sidebar-log-actions {
+    display: flex;
+    gap: .35rem;
+    margin-bottom: .5rem;
+}
+
+.sidebar-log-btn {
+    appearance: none;
+    cursor: pointer;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: .25rem;
+    color: #cbd5e1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s ease;
+}
+
+.sidebar-log-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+}
+
+.sidebar-log-lines {
+    min-height: 0;
+    overflow: auto;
+    color: #cbd5e1;
+    font: .72rem/1.4 ui-monospace, SFMono-Regular, Consolas, monospace;
+    position: relative;
+    flex: 1;
+}
+
+.sidebar-log-lines::-webkit-scrollbar {
+    width: 6px;
+}
+
+.sidebar-log-lines::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 3px;
+}
+
+.sidebar-log-lines::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.3);
+    border-radius: 3px;
+}
+
+.sidebar-log-lines::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.5);
+}
+
+.sidebar-log-lines.word-wrap {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.sidebar-log-lines.no-word-wrap {
+    white-space: pre;
+    overflow-wrap: normal;
+}
+
+@media (max-width: 800px) {
+    .app-sidebar {
+        position: relative;
+        height: auto;
+        min-height: 0;
+    }
+
+    .app-sidebar.is-collapsed .sidebar-navigation,
+    .app-sidebar.is-collapsed .sidebar-log {
+        display: none;
+    }
+
+    .sidebar-log {
+        max-height: 18rem;
+    }
+}
