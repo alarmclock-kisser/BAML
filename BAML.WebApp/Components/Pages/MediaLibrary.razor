@@ -36,12 +36,14 @@
         <HeaderContent>
             <MudTh>Name</MudTh>
             <MudTh>Type</MudTh>
+            <MudTh>Size</MudTh>
             <MudTh>ID</MudTh>
             <MudTh>Actions</MudTh>
         </HeaderContent>
         <RowTemplate>
             <MudTd>@context.Name</MudTd>
             <MudTd>@context.MediaType</MudTd>
+            <MudTd><MudText Typo="Typo.body2">@FormatMediaSize(context)</MudText></MudTd>
             <MudTd><MudText Typo="Typo.caption">@context.Id</MudText></MudTd>
             <MudTd>
                 @if (context.MediaType.Equals("audio", StringComparison.OrdinalIgnoreCase))
@@ -185,12 +187,11 @@ else if (!ViewModel.IsLoading)
 
     private static long EstimateTotalFrames(AudioInfo audio)
     {
-        // AudioInfo.Length is a human-readable string (e.g., "9072840"); parse it if possible.
-        if (!string.IsNullOrWhiteSpace(audio.Length) && long.TryParse(audio.Length, out long lengthBytes))
+        // AudioInfo.Length is the total sample count (all channels) as a string, "0" when unset.
+        if (!string.IsNullOrWhiteSpace(audio.Length) && long.TryParse(audio.Length, out long totalSamples) && totalSamples > 0)
         {
             int channels = Math.Max(1, audio.Channels);
-            int bitDepth = Math.Max(1, audio.BitDepth);
-            long frames = lengthBytes / (channels * bitDepth / 8);
+            long frames = totalSamples / channels;
             if (frames > 0) return frames;
         }
 
@@ -201,6 +202,37 @@ else if (!ViewModel.IsLoading)
         }
 
         return 0;
+    }
+
+    /// <summary>Estimated size of a media object as a human-readable string (KiB/MiB).</summary>
+    private static string FormatMediaSize(IMediaInfo media)
+    {
+        double bytes = media switch
+        {
+            AudioInfo audio => EstimateAudioBytes(audio),
+            ImageInfo image => image.OriginalSizeMb * 1024 * 1024,
+            _ => 0
+        };
+
+        if (bytes <= 0)
+        {
+            return "-";
+        }
+
+        if (bytes >= 1024 * 1024)
+        {
+            return $"{bytes / (1024 * 1024):F1} MiB";
+        }
+
+        return $"{bytes / 1024:F0} KiB";
+    }
+
+    private static double EstimateAudioBytes(AudioInfo audio)
+    {
+        long totalFrames = EstimateTotalFrames(audio);
+        int channels = Math.Max(1, audio.Channels);
+        int bitDepth = audio.BitDepth > 0 ? audio.BitDepth : 16;
+        return totalFrames * channels * bitDepth / 8.0;
     }
 
     private double ComputeSliderFraction()
