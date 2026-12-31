@@ -325,6 +325,7 @@ namespace BAML.Runtime
         private readonly RollingFileMemoryLogger _logger;
         private readonly List<OnnxDeviceInfo> _devices;
         private readonly Dictionary<Guid, OnnxInferenceSession> _sessions;
+        private readonly OnnxModelStore _modelStore;
         private readonly SemaphoreSlim _initLock = new(1, 1);
         private OrtEnv? _env;
         private bool _disposed;
@@ -336,14 +337,32 @@ namespace BAML.Runtime
         /// <summary>Active inference sessions.</summary>
         public IReadOnlyDictionary<Guid, OnnxInferenceSession> Sessions => _sessions.AsReadOnly();
 
+        /// <summary>ONNX model repositories.</summary>
+        public IReadOnlyList<OnnxModelRepo> ModelRepositories => this._modelStore.ModelRepositories.AsReadOnly();
+
         /// <summary>Whether the service is initialized.</summary>
         public bool IsInitialized => _initialized;
 
-        public DirectMlService(RollingFileMemoryLogger? logger = null)
+        public DirectMlService(RollingFileMemoryLogger? logger = null, string? onnxModelsDirectory = null)
         {
             _logger = logger ?? new RollingFileMemoryLogger();
             _devices = [];
             _sessions = [];
+            // Use an externally provided store when available; otherwise create one.
+            // This allows TokenizerService and DirectMlService to share the same instance via DI.
+            _modelStore = new OnnxModelStore(_logger, onnxModelsDirectory);
+        }
+
+        /// <summary>
+        /// Creates the service with an externally provided model store (for DI sharing).
+        /// </summary>
+        public DirectMlService(OnnxModelStore modelStore, RollingFileMemoryLogger? logger = null)
+        {
+            ArgumentNullException.ThrowIfNull(modelStore);
+            _logger = logger ?? new RollingFileMemoryLogger();
+            _devices = [];
+            _sessions = [];
+            _modelStore = modelStore;
         }
 
         /// <summary>

@@ -34,13 +34,28 @@ namespace BAML.Api
             var rofmLogger = new RoFMLogger.RollingFileMemoryLogger(rofmlOptions);
             rofmLogger.ConfigureSaveToRepository(true, repoLogsDir, rofmlOptions.MaxRepositoryLogFiles);
             builder.Services.AddSingleton(rofmLogger);
-            builder.Services.AddSingleton<Microsoft.Extensions.Logging.ILogger>(rofmLogger);
+            builder.Services.AddSingleton<ILogger>(rofmLogger);
 
 
             // Add services to the container.
             builder.Services.AddSingleton<AudioCollection>();
             builder.Services.AddSingleton<ImageCollection>();
-            builder.Services.AddSingleton<DirectMlService>();
+
+            // OnnxModelStore reads directory from appsettings; empty/null falls back to MyDocuments\ONNX\.
+            var onnxModelsDirectory = builder.Configuration.GetValue<string>("OnnxModelsDirectory");
+            builder.Services.AddSingleton(sp =>
+            {
+                var logger = sp.GetRequiredService<RoFMLogger.RollingFileMemoryLogger>();
+                return new OnnxModelStore(logger, string.IsNullOrWhiteSpace(onnxModelsDirectory) ? null : onnxModelsDirectory);
+            });
+
+            builder.Services.AddSingleton(sp =>
+            {
+                var logger = sp.GetRequiredService<RoFMLogger.RollingFileMemoryLogger>();
+                var store = sp.GetRequiredService<OnnxModelStore>();
+                return new DirectMlService(store, logger);
+            });
+            builder.Services.AddSingleton<TokenizerService>();
 
             builder.Services.AddControllers();
             builder.Services.AddOpenApi();

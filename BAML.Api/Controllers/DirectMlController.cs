@@ -332,50 +332,6 @@ namespace BAML.Api.Controllers
             }
         }
 
-        /// <summary>
-        /// Load a bird song classification model.
-        /// </summary>
-        [HttpPost("birds-song-model")]
-        [ProducesResponseType(StatusCodes.Status201Created)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        public async Task<ActionResult<object>> LoadBirdSongModelAsync(
-            [FromQuery] string modelPath,
-            [FromQuery] string? provider = null,
-            CancellationToken cancellationToken = default)
-        {
-            try
-            {
-                if (string.IsNullOrEmpty(modelPath))
-                {
-                    return BadRequest("modelPath is required");
-                }
-
-                var providerType = Enum.TryParse<ExecutionProviderType>(provider, true, out var pt)
-                    ? pt
-                    : ExecutionProviderType.DirectML;
-
-                _logger.LogInformation("Loading bird song model from {ModelPath}", modelPath);
-
-                var session = await _directMlService.LoadBirdSongModelAsync(modelPath, providerType, cancellationToken);
-                if (session == null)
-                {
-                    return BadRequest("Failed to load bird song model");
-                }
-
-                return CreatedAtAction(nameof(GetSessionAsync), new { sessionId = session.Id }, new
-                {
-                    id = session.Id,
-                    deviceId = session.Device.Id,
-                    deviceName = session.Device.Name,
-                    modelPath = session.ModelPath,
-                    isActive = session.IsActive
-                });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error loading bird song model");
-                return StatusCode(StatusCodes.Status500InternalServerError, $"Error: {ex.Message}");
-            }
-        }
+       
     }
 }
