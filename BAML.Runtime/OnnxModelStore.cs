@@ -11,7 +11,7 @@ namespace BAML.Runtime
     {
         private readonly ILogger _logger;
 
-        public string OnnxModelsDirectory { get; set; } = Path.Combine(SpecialDirectories.MyDocuments, "ONNX");
+        public string OnnxModelsDirectory { get; set; } = Path.Combine(SpecialDirectories.MyDocuments, "Models", "ONNX");
 
         public List<OnnxModelRepo> ModelRepositories { get; set; } = [];
 
